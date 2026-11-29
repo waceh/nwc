@@ -18,6 +18,51 @@ const context = { mixPracticeNotes, console, URL, SoundFontEngine: class {
 vm.createContext(context)
 vm.runInContext(audio + '\nthis.Controller = PlaybackController', context)
 
+test('pitch pipe uses the opening tonic, including explicitly marked minor keys', () => {
+  const resolve = (...tokens) => context.openingPitch([{ tokens }])
+  const key = (key, extras = {}) => ({ type: 'KeySignature', key, ...extras })
+  assert.equal(resolve(key('G', { tickValue: 1 })).midi, 60)
+  assert.equal(resolve(key('Bb')).name, 'B♭')
+  assert.equal(resolve(key('C', { tonic: 'A' })).midi, 69)
+  assert.equal(resolve(key('A', { mode: 'minor' })).name, 'F♯')
+  assert.equal(resolve(key('Eb', { mode: 'minor' })).midi, 60)
+})
+
+test('toolbar metronome schedules quarter beats at the selected playback speed', () => {
+  const main = fs.readFileSync(new URL('../viewer/src/main.js', import.meta.url), 'utf8')
+  const clock = { currentTime: 0 }
+  const scheduled = []
+  let tick
+  let running
+  const metronomeBtn = { setAttribute(_name, value) { running = value === 'true' } }
+  const ui = {
+    metronomeBtn, pitchPipeBtn: {},
+    playback: { speed: 0.5, unlockAudio: () => clock },
+    scoreManager: { getData: () => ({ score: { staves: [{ tokens: [
+      { type: 'Tempo', duration: 90, beatDuration: 0.5 },
+    ] }] } }) },
+    buildTempoMap: context.buildTempoMap,
+    schedulePracticeTone(_context, start) {
+      const click = { start, stopped: false, stop() { this.stopped = true }, addEventListener() {} }
+      scheduled.push(click)
+      return click
+    },
+    setInterval(callback) { tick = callback; return 1 },
+    clearInterval() { tick = undefined },
+  }
+  vm.runInNewContext(main.slice(main.indexOf('let metronomeTimer'), main.indexOf('async function togglePlayPause')), ui)
+  metronomeBtn.onclick()
+  clock.currentTime = 0.65
+  tick()
+  assert.equal(running, true)
+  assert.equal(scheduled.length, 2)
+  assert.ok(Math.abs(scheduled[1].start - scheduled[0].start - 60 / 90) < 1e-9)
+  metronomeBtn.onclick()
+  assert.equal(running, false)
+  assert.equal(tick, undefined)
+  assert.ok(scheduled.every(click => click.stopped))
+})
+
 test('the deployed viewer uses the bundled piano without requesting a missing SF2', async () => {
   const controller = new context.Controller()
   let requests = 0

@@ -1,6 +1,6 @@
 // Bump the version whenever a precached file changes.
 const cachePrefix = new URL('./', self.location.href).href + 'nwc-offline-'
-const cacheName = cachePrefix + '1'
+const cacheName = cachePrefix + '2'
 const assets = [
   "./index.html",
   "./converter/index.html",

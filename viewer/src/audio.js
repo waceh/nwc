@@ -229,6 +229,42 @@ export function buildTempoMap(staves) {
 	return result
 }
 
+export function openingPitch(staves) {
+	const signature = staves.map(stave => stave.tokens.find(token =>
+		token.type === 'KeySignature' && (token.tickValue ?? 0) === 0
+	)).find(Boolean)
+	const key = /^([A-G])([#b]?)$/i.exec(signature?.tonic || signature?.key || 'C')
+	const letter = key?.[1].toUpperCase() || 'C'
+	const accidental = key?.[2] || ''
+	const relativeMinor = signature?.mode === 'minor' && !signature.tonic
+	const pitch = SEMITONE[letter] + (ACC_DELTA[accidental] || 0) - (relativeMinor ? 3 : 0)
+	const midi = 60 + (pitch + 12) % 12
+	const letters = 'CDEFGAB'
+	const tonic = relativeMinor ? letters[(letters.indexOf(letter) + 5) % 7] : letter
+	const alteration = (midi - 60 - SEMITONE[tonic] + 12) % 12
+	return { midi, name: tonic + (alteration === 1 ? '♯' : alteration === 11 ? '♭' : '') }
+}
+
+export function schedulePracticeTone(context, start, frequency, duration, volume, type = 'sine') {
+	const oscillator = context.createOscillator()
+	const gain = context.createGain()
+	oscillator.type = type
+	oscillator.frequency.value = frequency
+	gain.gain.setValueAtTime(0.0001, start)
+	gain.gain.exponentialRampToValueAtTime(volume, start + (type === 'sine' ? 0.003 : 0.06))
+	gain.gain.setValueAtTime(volume, start + duration * 0.6)
+	gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
+	oscillator.connect(gain)
+	gain.connect(context.destination)
+	oscillator.addEventListener('ended', () => {
+		oscillator.disconnect()
+		gain.disconnect()
+	}, { once: true })
+	oscillator.start(start)
+	oscillator.stop(start + duration)
+	return oscillator
+}
+
 /**
  * Convert a tick value (whole-note units) to seconds using the tempo map.
  * A quarter note = 0.25 in whole-note units, so:
@@ -466,6 +502,7 @@ export class PlaybackController {
 			this._ensureEngine(new AudioContextClass())
 		}
 		this._engine.resume().catch(() => {})
+		return this._engine.audioContext
 	}
 
 	async _ensureInit() {

@@ -104,7 +104,7 @@
 				}
 			}
 
-			/* Keep the four primary controls together in both menu modes. */
+			/* Keep the primary controls together in both menu modes. */
 			.primary-toolbar { padding: 2px 8px; gap: 4px; }
 			.primary-controls { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 			.version-actions { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
@@ -190,6 +190,7 @@
 			button.active:hover {
 				background: var(--accent-hover);
 			}
+			#metronome[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 
 			input[type="range"] {
 				accent-color: var(--accent);
@@ -533,6 +534,8 @@
 						<button id="open" type="button" title="악보 파일 열기" aria-label="악보 파일 열기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M14 2v6h5"/></svg></button>
 						<input type="file" id="opener" hidden />
 						<button id="play" type="button" class="transport-button" title="재생" aria-label="재생"><svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button>
+						<button id="metronome" type="button" title="메트로놈" aria-label="메트로놈" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l5 18H4L9 3ZM6 17h12m-6-3 5-8"/></svg></button>
+						<button id="pitch_pipe" type="button" title="피치파이프" aria-label="피치파이프"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h5l5-4v12l-5-4H3zM17 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg></button>
 						<button id="menu_toggle" type="button" title="연습 설정 보기" aria-label="연습 설정 보기" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--surface)"/><circle cx="16" cy="12" r="2" fill="var(--surface)"/><circle cx="11" cy="18" r="2" fill="var(--surface)"/></svg></button>
 						<button id="fullscreen_toggle" type="button" title="전체보기" aria-label="전체보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4M16 4h4v4M4 16v4h4M20 16v4h-4"/></svg></button>
 					</div>

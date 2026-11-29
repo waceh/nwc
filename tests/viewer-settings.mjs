@@ -89,6 +89,8 @@ test('speed and volume changes update playback and stored preferences', () => {
   const volumeLabel = { textContent: '8%' }
   const context = {
     speedSlider, speedInput, volumeSlider, volumeLabel,
+    metronomeTimer: undefined,
+    updatePracticeAudioLabels() {},
     playback: { setSpeed(value) { changes.push(['playbackSpeed', value]) }, setVolume(value) { changes.push(['playbackVolume', value]) } },
     persistViewerSettings(value) { changes.push(['saved', value]) },
   }

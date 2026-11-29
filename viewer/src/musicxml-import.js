@@ -548,6 +548,7 @@ function handleAttributes(attrEl, state, tokens, measureIndex) {
 
 		const fifths = xmlInt(keyEl, 'fifths', 0)
 		const token = buildKeySigToken(fifths, state.currentClef, state.currentClefOctave)
+		if (xmlText(keyEl, 'mode') === 'minor') token.mode = 'minor'
 		token.tickValue = state.tickCounter.value()
 		token.tabValue = state.tabCounter.value()
 		token.tabUntilValue = state.tabCounter.value()

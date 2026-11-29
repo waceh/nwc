@@ -9,7 +9,7 @@ import { exportLilypond } from './exporter.js'
 import { score, setPlaybackHighlighter, setFocusedStaves } from './layout/typeset.js'
 import { blank } from './editing.js'
 import { MusicContext } from './context.js'
-import { PlaybackController, buildNoteEvents, buildTempoMap, ticksToSeconds } from './audio.js'
+import { PlaybackController, buildNoteEvents, buildTempoMap, openingPitch, schedulePracticeTone, ticksToSeconds } from './audio.js'
 import { PlaybackHighlighter } from './playback-highlight.js'
 import { PianoKeyboard } from './piano-keyboard.js'
 import { parseMusicXML, isMusicXMLFile } from './musicxml-import.js'
@@ -357,6 +357,8 @@ function formatTime(sec) {
 }
 
 const playBtn = document.getElementById('play')
+const metronomeBtn = document.getElementById('metronome')
+const pitchPipeBtn = document.getElementById('pitch_pipe')
 const fullscreenPlayBtn = document.getElementById('fullscreen_play_toggle')
 const progressBar = document.getElementById('progress_bar')
 const timeLabel = document.getElementById('playback_time')
@@ -559,6 +561,72 @@ async function playLeadIn(data, startTime, requestId) {
 	cancelLeadInAudio = null
 }
 
+let metronomeTimer
+const metronomeClicks = new Set()
+let pitchPipeTone
+
+function scoreStaves() {
+	return scoreManager.getData()?.score?.staves || []
+}
+
+function metronomeBpm() {
+	const bpm = buildTempoMap(scoreStaves())[0].bpm * playback.speed
+	return Number.isFinite(bpm) && bpm > 0 ? bpm : 120
+}
+
+function updatePracticeAudioLabels() {
+	const bpm = Math.round(metronomeBpm() * 10) / 10
+	metronomeBtn.title = `메트로놈 (${bpm} BPM)`
+	pitchPipeBtn.title = `피치파이프 (${openingPitch(scoreStaves()).name})`
+	for (const button of [metronomeBtn, pitchPipeBtn]) button.setAttribute('aria-label', button.title)
+}
+
+function stopMetronome() {
+	clearInterval(metronomeTimer)
+	metronomeTimer = undefined
+	for (const click of metronomeClicks) click.stop()
+	metronomeClicks.clear()
+	metronomeBtn.setAttribute('aria-pressed', 'false')
+}
+
+function startMetronome(context) {
+	const interval = Math.max(0.015, 60 / metronomeBpm())
+	let nextBeat = context.currentTime + 0.015
+	const schedule = () => {
+		const now = context.currentTime
+		// Skip missed beats after background timer throttling.
+		if (nextBeat < now) nextBeat += Math.ceil((now - nextBeat) / interval) * interval
+		while (nextBeat < now + 0.1) {
+			const click = schedulePracticeTone(context, nextBeat, 880, Math.min(0.045, interval), 0.16)
+			metronomeClicks.add(click)
+			click.addEventListener('ended', () => metronomeClicks.delete(click), { once: true })
+			nextBeat += interval
+		}
+	}
+	schedule()
+	metronomeTimer = setInterval(schedule, 25)
+	metronomeBtn.setAttribute('aria-pressed', 'true')
+}
+
+metronomeBtn.onclick = () => {
+	if (metronomeTimer !== undefined) stopMetronome()
+	else startMetronome(playback.unlockAudio())
+}
+
+pitchPipeBtn.onclick = () => {
+	const context = playback.unlockAudio()
+	const { midi } = openingPitch(scoreStaves())
+	pitchPipeTone?.stop()
+	const tone = schedulePracticeTone(context, context.currentTime, 440 * 2 ** ((midi - 69) / 12), 1.3, 0.12, 'triangle')
+	pitchPipeTone = tone
+	pitchPipeBtn.classList.add('active')
+	tone.addEventListener('ended', () => {
+		if (pitchPipeTone !== tone) return
+		pitchPipeTone = undefined
+		pitchPipeBtn.classList.remove('active')
+	}, { once: true })
+}
+
 async function togglePlayPause() {
 	if (playback.playing) {
 		playRequestId++
@@ -622,6 +690,7 @@ playBtn.onclick = () => {
 // doesn't hijack normal text entry.
 document.addEventListener('keydown', (e) => {
 	if (e.code !== 'Space') return
+	if (['metronome', 'pitch_pipe'].includes(document.activeElement?.id)) return
 	const tag = document.activeElement?.tagName
 	if (tag === 'INPUT' || tag === 'TEXTAREA') return
 	e.preventDefault()
@@ -905,10 +974,15 @@ function applySpeed(val, save = true) {
 	if (!isFinite(n) || n <= 0) return
 	const clamped = Math.max(0.1, Math.min(4, n))
 	playback.setSpeed(clamped)
+	if (metronomeTimer !== undefined) {
+		stopMetronome()
+		startMetronome(playback.unlockAudio())
+	}
 	// Keep slider and input in sync (slider max is 3, input max is 4)
 	speedSlider.value = Math.min(clamped, parseFloat(speedSlider.max))
 	speedInput.value = clamped
 	if (save) persistViewerSettings({ speed: clamped })
+	updatePracticeAudioLabels()
 }
 
 if (speedSlider) {
@@ -956,6 +1030,7 @@ const rerender = () => {
 				lyricNotes = buildNoteEvents(data).notes
 				refreshLyricLines()
 				updatePracticeTimeline(data)
+				updatePracticeAudioLabels()
 			},
 			null,
 			(canvas) => {
@@ -1003,6 +1078,10 @@ function updateScoreInfoBanner(info) {
 function setDataAndRender(_data) {
 	playRequestId++
 	cancelLeadIn()
+	stopMetronome()
+	pitchPipeTone?.stop()
+	pitchPipeTone = undefined
+	pitchPipeBtn.classList.remove('active')
 	// Stop existing playback & clear keyboard when loading a new score
 	if (playback) {
 		playback.stop()
@@ -1021,6 +1100,7 @@ function setDataAndRender(_data) {
 	}
 
 	scoreManager.setData(_data)
+	updatePracticeAudioLabels()
 	lyricNotes = []
 	refreshLyricLines()
 	updatePartCheckboxes(_data)

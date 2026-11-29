@@ -790,6 +790,7 @@ function mapTokens(token) {
 				// key's name (e.g. a minor key's tonic), so derive the label
 				// from the actual Signature accidental list instead.
 				key: keyLabelFromSignature(token.Signature),
+				tonic: /^[A-G][#b]?/i.exec(token.Tonic || '')?.[0],
 			}
 		case 'Tempo':
 			token.duration = token.Tempo // BPM value

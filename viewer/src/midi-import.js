@@ -669,6 +669,7 @@ function buildStaffTokens(notes, clef, keySig, timeSigs, tempos, ppq, durationTa
 	tokens.push({
 		type: 'KeySignature',
 		key: keySig.key,
+		mode: keySig.mode,
 		sharps: keySigSharps,
 		flats: keySigFlats.map(f => f + 'b'),  // Format: ['Bb', 'Eb', ...]
 		accidentals: keySig.key === 'C' ? ['C'] : undefined,
@@ -940,6 +941,7 @@ export function decodeMidiArrayBuffer(arrayBuffer, filename = '') {
 	// Determine key signature
 	const keySigEvent = meta.keySignatures[0]
 	const keySig = keySigEvent ? fifthsToKeySig(keySigEvent.key) : fifthsToKeySig(0)
+	if (keySigEvent?.mode === 1) keySig.mode = 'minor'
 
 	// Assign staves
 	const staffAssignments = assignStaves(midi, notesByChannel, meta)
