@@ -608,9 +608,11 @@ export class PlaybackController {
 		this._scheduler.load({ notes: filtered })
 	}
 
-	async play() {
+	async play(shouldStart = () => true) {
 		await this._ensureInit()
+		if (!shouldStart()) return
 		await this._engine.resume()
+		if (!shouldStart()) return
 		this._scheduler.play()
 		this._onStateChange?.(true)
 	}

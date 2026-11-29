@@ -52,9 +52,8 @@ function picker(fetchScore) {
 
 test('sample button is initially hidden and appears after five version clicks', () => {
 	assert.match(html, /id="sample_scores_open"[^>]*\bhidden\b/)
-	const primary = html.slice(html.indexOf('<div class="toolbar primary-toolbar">'), html.indexOf('<div class="toolbar menu-extra">'))
-	assert.ok(primary.indexOf('id="sample_scores_open"') >= 0 && primary.indexOf('id="sample_scores_open"') < primary.indexOf('id="app_version"'), 'sample shortcut should appear immediately left of version')
-	assert.match(primary, /id="sample_scores_open"[^>]*aria-label="샘플곡 열기"[^>]*>\s*<svg/, 'sample shortcut should be an accessible note icon')
+	const scoreInfo = html.slice(html.indexOf('<div id="score_info_banner"'), html.indexOf('<div id="lyric_line"'))
+	assert.match(scoreInfo, /id="sample_scores_open"[^>]*aria-label="샘플곡 열기"[^>]*>\s*<svg[^\n]*\n\s*<button id="app_version"/, 'the accessible sample shortcut should appear immediately left of version')
 	const p = picker()
 	for (const t of [0, 500, 1000, 1500]) p.clickVersion(t)
 	assert.equal(p.elements.sample_scores_open.hidden, true)

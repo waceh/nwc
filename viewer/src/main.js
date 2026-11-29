@@ -666,7 +666,7 @@ async function togglePlayPause() {
 				await playLeadIn(data, playback.currentTime, requestId)
 			}
 			if (requestId !== playRequestId) return
-			await playback.play()
+			await playback.play(() => requestId === playRequestId)
 		} finally {
 			preparingPlayback = false
 		}
@@ -680,6 +680,19 @@ function handlePlayToggleGesture() {
 	togglePlayPause()
 }
 
+function stopPlayback() {
+	playRequestId++
+	cancelLeadIn()
+	_pendingSeekTime = null
+	_seeking = false
+	playback.stop()
+	progressBar.value = 0
+	timeLabel.textContent = formatTime(0) + ' / ' + formatTime(playback.duration)
+	highlighter.stop()
+	pianoKeyboard.clear()
+	updateLyricLine(0)
+}
+
 playBtn.onclick = () => {
 	const starting = !playback.playing && !preparingPlayback
 	handlePlayToggleGesture()
@@ -690,7 +703,7 @@ playBtn.onclick = () => {
 // doesn't hijack normal text entry.
 document.addEventListener('keydown', (e) => {
 	if (e.code !== 'Space') return
-	if (['metronome', 'pitch_pipe'].includes(document.activeElement?.id)) return
+	if (['stop', 'fullscreen_stop', 'metronome', 'pitch_pipe'].includes(document.activeElement?.id)) return
 	const tag = document.activeElement?.tagName
 	if (tag === 'INPUT' || tag === 'TEXTAREA') return
 	e.preventDefault()
@@ -701,6 +714,8 @@ document.addEventListener('keydown', (e) => {
 })
 
 progressBar.addEventListener('pointerdown', () => { _seeking = true })
+document.getElementById('stop').onclick = stopPlayback
+document.getElementById('fullscreen_stop').onclick = stopPlayback
 
 // Highlight mode selector
 const highlightSelect = document.getElementById('highlight_mode')
@@ -1048,34 +1063,20 @@ const rerender = () => {
 	}
 }
 
-function updateScoreInfoBanner(info) {
-	const banner = document.getElementById('score_info_banner')
+function updateScoreInfoBanner(info, filename) {
+	const iconEl = document.getElementById('score_info_icon')
 	const titleEl = document.getElementById('score_info_title')
 	const authorEl = document.getElementById('score_info_author')
 	const dividerEl = document.getElementById('score_info_divider')
-	if (!banner || !titleEl) return
-
-	const title = info?.title?.trim()
-	const author = info?.author?.trim()
-
-	if (title || author) {
-		titleEl.textContent = title || '(제목 없음)'
-		if (author) {
-			authorEl.textContent = author
-			authorEl.style.display = ''
-			if (dividerEl) dividerEl.style.display = ''
-		} else {
-			authorEl.textContent = ''
-			authorEl.style.display = 'none'
-			if (dividerEl) dividerEl.style.display = 'none'
-		}
-		banner.style.display = 'flex'
-	} else {
-		banner.style.display = 'none'
-	}
+	const title = info?.title?.trim() || filename?.trim() || ''
+	const author = info?.author?.trim() || ''
+	titleEl.textContent = title || (author ? '(제목 없음)' : '')
+	authorEl.textContent = author
+	iconEl.hidden = titleEl.hidden = !titleEl.textContent
+	dividerEl.hidden = authorEl.hidden = !author
 }
 
-function setDataAndRender(_data) {
+function setDataAndRender(_data, filename) {
 	playRequestId++
 	cancelLeadIn()
 	stopMetronome()
@@ -1104,7 +1105,7 @@ function setDataAndRender(_data) {
 	lyricNotes = []
 	refreshLyricLines()
 	updatePartCheckboxes(_data)
-	updateScoreInfoBanner(_data?.info)
+	updateScoreInfoBanner(_data?.info, filename)
 	rerender()
 	// New score — force the next play to (re)load it instead of resuming
 	// stale scheduler state from whatever was loaded before.
@@ -1144,7 +1145,7 @@ function processData(payload, filename) {
 			parseMusicXML(payload, filename).then(data => {
 				if (currentLoad !== loadGeneration) return
 				console.log('MusicXML parsed:', data)
-				setDataAndRender(data)
+				setDataAndRender(data, filename)
 			}).catch(error => {
 				if (currentLoad !== loadGeneration) return
 				console.error('Failed to parse MusicXML file:', error)
@@ -1159,7 +1160,7 @@ function processData(payload, filename) {
 		} else {
 			data = decodeNwcArrayBuffer(payload)
 		}
-		setDataAndRender(data)
+		setDataAndRender(data, filename)
 	} catch (error) {
 		console.error('Failed to process file:', error)
 		// Log the full stack so the root cause is visible in DevTools, then

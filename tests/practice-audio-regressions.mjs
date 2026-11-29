@@ -73,6 +73,32 @@ test('the deployed viewer uses the bundled piano without requesting a missing SF
   assert.equal(controller._createEngine().backend, 'wavetable')
 })
 
+test('a stop during audio resume prevents the pending playback from starting', async () => {
+  const controller = new context.Controller()
+  let resume
+  let started = false
+  let stopped = false
+  let resumeStarted
+  const resuming = new Promise(resolve => { resumeStarted = resolve })
+  controller._ensureInit = async () => {}
+  controller._engine = {
+    resume: () => new Promise(resolve => {
+      resume = resolve
+      resumeStarted()
+    }),
+  }
+  controller._scheduler = {
+    play() { started = true },
+    stop() { stopped = true },
+  }
+  const pending = controller.play(() => !stopped)
+  await resuming
+  controller.stop()
+  resume()
+  await pending
+  assert.equal(started, false)
+})
+
 test('changing the rehearsal mix keeps the playback clock while replacing notes', async () => {
   const controller = new context.Controller()
   const notes = [{ staffIndex: 0, velocity: 0.8 }, { staffIndex: 1, velocity: 0.8 }]

@@ -99,19 +99,21 @@ test('lyric zoom selection is saved for the next visit', () => {
 
 test('the primary toolbar keeps file, playback, menu and full view in one order', () => {
   const primary = html.slice(html.indexOf('<div class="toolbar primary-toolbar">'), html.indexOf('<div class="toolbar menu-extra">'))
-  const controls = ['id="open"', 'id="play"', 'id="menu_toggle"', 'id="fullscreen_toggle"']
+  const ids = ['open', 'play', 'stop', 'metronome', 'pitch_pipe', 'menu_toggle', 'fullscreen_toggle']
+  const controls = ids.map(id => `id="${id}"`)
   const positions = controls.map(control => primary.indexOf(control))
   assert.ok(positions.every(position => position >= 0), 'primary control is missing')
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b))
   assert.match(primary, /id="open"[^>]*aria-label="악보 파일 열기"[^>]*>\s*<svg/s)
-  for (const id of ['open', 'play', 'menu_toggle', 'fullscreen_toggle']) {
+  for (const id of ids) {
     assert.ok(new RegExp(`<button id="${id}"[^>]*>[\\s\\S]*?<svg`).test(primary), `${id} needs an SVG icon`)
     assert.ok(new RegExp(`<button id="${id}"[^>]*aria-label=`).test(primary), `${id} needs an accessible name`)
   }
   for (const id of ['volume_slider', 'speed_slider', 'octave_down', 'progress_bar']) {
     assert.ok(!primary.includes(`id="${id}"`), `${id} should leave the primary row`)
   }
-  assert.doesNotMatch(html, /id="stop"/)
+  assert.match(primary, /class="primary-controls toolbar-actions">\s*<button id="menu_toggle"/)
+  assert.match(html, /id="fullscreen_stop"[^>]*aria-label="정지"/)
   assert.equal((html.match(/id="fullscreen_toggle"/g) || []).length, 1)
 })
 
@@ -219,7 +221,8 @@ test('secondary practice controls keep visible values and remain in the expanded
   assert.ok(expanded.includes('A–B 반복'), 'loop control should have a readable A–B label')
   assert.ok(/id="export_pdf"[^>]*>[\s\S]*?<svg[\s\S]*?PDF로 저장/.test(expanded), 'PDF export needs icon and label')
   const primary = html.slice(html.indexOf('<div class="toolbar primary-toolbar">'), html.indexOf('<div class="toolbar menu-extra">'))
-  assert.ok(primary.includes('id="app_version"'), 'version should remain visible in the compact menu')
+  assert.ok(!primary.includes('id="app_version"'), 'version should sit outside the toolbar')
+  assert.match(expanded, /id="score_info_title"[\s\S]*class="score-info-version">[\s\S]*id="app_version"/)
   assert.equal((html.match(/id="app_version"/g) || []).length, 1, 'version button should exist once')
   const footer = html.slice(html.indexOf('<div id="footer">'), html.indexOf('</div>', html.indexOf('<div id="footer">')))
   assert.ok(!footer.includes('id="app_version"'), 'score rendering replaces the footer contents')
